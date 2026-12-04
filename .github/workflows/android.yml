@@ -62,15 +62,25 @@ jobs:
         working-directory: apple-watch-companion
         run: flutter build apk --release -t lib/main.dart --dart-define=OPTICAL_PAIRING=false
 
-      - name: Collect APKs
+      - name: Collect artifacts
         run: |
           mkdir -p out
           cp -v apple-watch-bridge/app/build/outputs/apk/release/*.apk out/ || true
           cp -v apple-watch-companion/build/app/outputs/flutter-apk/*.apk out/ || true
+          bash apple-watch-bridge/tool/build_magisk_module.sh || true
+          cp -v apple-watch-bridge/build/*magisk*.zip out/ || true
           ls -la out
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ci-latest >/dev/null 2>&1 \
+            || gh release create ci-latest --title "CI build (latest)" --notes "Automated PIN-only build of Bridge + Companion"
+          gh release upload ci-latest out/* --clobber
 
       - uses: actions/upload-artifact@v4
         with:
           name: awc-apks
-          path: out/*.apk
+          path: out/*
           if-no-files-found: error
