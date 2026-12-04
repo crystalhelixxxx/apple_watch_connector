@@ -61,25 +61,31 @@ jobs:
         working-directory: apple-watch-bridge
         run: ./gradlew :app:assembleRelease -PpinOnly=true --no-daemon --stacktrace
 
-      - name: Companion APK (PIN-only)
+      - name: Companion APK (PIN-only, arm64)
         working-directory: apple-watch-companion
-        run: flutter build apk --release -t lib/main.dart --dart-define=OPTICAL_PAIRING=false
+        run: |
+          flutter build apk --release -t lib/main.dart \
+            --dart-define=OPTICAL_PAIRING=false \
+            --target-platform android-arm64
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | sort -nr | head -20
 
       - name: Collect artifacts
         run: |
           mkdir -p out
-          cp -v apple-watch-bridge/app/build/outputs/apk/release/*.apk out/ || true
-          cp -v apple-watch-companion/build/app/outputs/flutter-apk/*.apk out/ || true
+          cp -v apple-watch-bridge/app/build/outputs/apk/release/*.apk out/bridge-release.apk || true
+          cp -v apple-watch-companion/build/app/outputs/flutter-apk/*.apk out/companion-release.apk || true
           bash apple-watch-bridge/tool/build_magisk_module.sh || true
           cp -v apple-watch-bridge/build/*magisk*.zip out/ || true
           ls -la out
+          sha256sum out/*
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view ci-latest >/dev/null 2>&1 \
-            || gh release create ci-latest --title "CI build (latest)" --notes "Automated PIN-only build of Bridge + Companion"
+            || gh release create ci-latest --title "CI build (latest)" --notes "Automated PIN-only build of Bridge + Companion (arm64)"
+          gh release delete-asset ci-latest app-release.apk -y || true
           gh release upload ci-latest out/* --clobber
 
       - uses: actions/upload-artifact@v4
