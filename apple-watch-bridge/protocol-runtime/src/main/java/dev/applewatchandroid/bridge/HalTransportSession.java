@@ -244,6 +244,13 @@ final class HalTransportSession {
                 HciCodec.OPCODE_SET_EVENT_MASK,
                 HciCodec.classicEventMask());
         configureLocalLeCapabilities();
+        // Some controllers answer LE Set Scan Parameters with Command Disallowed
+        // (0x0C) while LE scanning or advertising is still active from a previous
+        // owner. Best-effort disable first; a refusal here is not fatal.
+        sendCommandCompleteBestEffort(
+                HciCodec.OPCODE_LE_SET_SCAN_ENABLE, new byte[]{0x00});
+        sendCommandCompleteBestEffort(
+                HciCodec.OPCODE_LE_SET_ADVERTISE_ENABLE, new byte[]{0x00});
         sendCommandComplete(
                 HciCodec.OPCODE_LE_SET_SCAN_PARAMETERS,
                 HciCodec.activeScanParameters(localIdentity.addressType()));
@@ -1270,11 +1277,22 @@ final class HalTransportSession {
                 || label.contains("STALE FLOW RESET"));
     }
 
+    /**
+     * Sends a command whose refusal is tolerable: the controller state we are
+     * clearing may already be the state we asked for.
+     */
+    void sendCommandCompleteBestEffort(int opcode, byte[] parameters) {
+        try {
+            sendCommandComplete(opcode, parameters);
+        } catch (Exception failure) {
+            log("HCI PRECONDITION IGNORED: " + failure.getMessage());
+        }
+    }
+
     HciCodec.CommandComplete sendCommandComplete(
             int opcode,
             byte[] parameters)
-            throws Exception {
-        checkStop();
+            throws Exception {        checkStop();
         hci.sendHciCommand(HciCodec.buildCommand(opcode, parameters));
         long deadline = BridgeClock.elapsedRealtime() + COMMAND_TIMEOUT_MS;
         while (BridgeClock.elapsedRealtime() < deadline) {
