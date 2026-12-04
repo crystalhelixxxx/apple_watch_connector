@@ -57,6 +57,12 @@ jobs:
         working-directory: apple-watch-companion
         run: flutter pub get --enforce-lockfile
 
+      - name: Trim face previews (test build only)
+        run: |
+          rm -rf apple-watch-companion/assets/native_faces/previews
+          rm -rf apple-watch-companion/assets/native_faces/configured_previews
+          du -sh apple-watch-companion/assets || true
+
       - name: Bridge APK (PIN-only)
         working-directory: apple-watch-bridge
         run: ./gradlew :app:assembleRelease -PpinOnly=true --no-daemon --stacktrace
